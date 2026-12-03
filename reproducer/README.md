@@ -36,8 +36,13 @@ that file:
 4. Nothing repairs the partial file, so every restart fails the same way.
 
 A restart only fails if the standby has to replay from a point before the
-missing part, for example because it has not completed a restartpoint since the
-fork. The scripts set `checkpoint_timeout = 1h` so that it holds.
+missing part, so no restartpoint may have moved its start point past it. The
+scripts set `checkpoint_timeout = 1h` so that no timed restartpoint happens, and
+they stop S2 with an immediate shutdown. A fast shutdown does not work: a
+standby then performs a restartpoint at the last checkpoint record it replayed,
+which here is the shutdown checkpoint of P, inside the missing part. Replay then
+starts at that checkpoint record, which is read through a path that skips the
+timeline check, so S2 hits `invalid magic number` but not the error above.
 
 Related upstream discussion (still open):
 <https://www.postgresql.org/message-id/aUpU9ThApQND8zVy@paquier.xyz>
@@ -83,6 +88,14 @@ The scripts use TCP ports 54401 to 54404 on `127.0.0.1`.
 | `PGBIN` | `pg_config --bindir` | Directory with `initdb`, `pg_ctl`, `psql`, `pg_basebackup`, `pg_controldata` |
 | `TL2_BYTES` | `1048576` | Bytes of the timeline-2 stream S2 receives before the cut. Must stay below the fork offset in the segment, or the bug does not trigger |
 | `NO_CUT` | unset | `tli_switch_cascade.sh` only. Control run without a network fault |
+
+The scripts report one of three results:
+
+| Result | Meaning |
+|---|---|
+| `RESULT: reproduced=yes` | S2 failed to start with the `belongs to timeline ... previous recovered WAL file came from timeline ...` error |
+| `RESULT: reproduced=no` | S2 started normally |
+| `RESULT: reproduced=inconclusive` | S2 did not start, but not with that error (exit status 2); see `S2.log` |
 
 Without `workdir` a temporary directory is created. The data directories and
 logs (`P.log`, `S1.log`, `S2.log`, `proxy.log`) stay there afterwards. The

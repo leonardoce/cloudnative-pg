@@ -154,12 +154,21 @@ pg_controldata "$WORK/S2" | grep -E "Latest checkpoint location|REDO location|cl
 
 log "restart S2 (proxy still blocking) -> expect failure"
 rm -f "$WORK/S2.log"
-if pg_ctl -D "$WORK/S2" -l "$WORK/S2.log" -w -t 20 start >/dev/null 2>&1; then
-	echo "S2 started"; repro=no
-else
-	repro=yes
-fi
+pg_ctl -D "$WORK/S2" -l "$WORK/S2.log" -w -t 20 start >/dev/null 2>&1 && started=yes || started=no
 grep -E "invalid magic number|belongs to timeline|previous recovered|FATAL" "$WORK/S2.log" || true
+# The bug is the startup process failing with this specific error. A start that merely fails or
+# times out for another reason (for example a standby that cannot reach its upstream) is not it.
+if grep -q "belongs to timeline .*previous recovered WAL file came from timeline" "$WORK/S2.log"; then
+	repro=yes
+elif [ "$started" = yes ]; then
+	repro=no
+else
+	repro=inconclusive
+fi
 echo "RESULT: reproduced=$repro"
+if [ "$repro" = inconclusive ]; then
+	echo "S2 did not start, but not with the expected error; see $WORK/S2.log" >&2
+	exit 2
+fi
 
 echo "Logs and data directories are in $WORK"
