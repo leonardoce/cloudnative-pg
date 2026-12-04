@@ -52,6 +52,8 @@ conf() { # datadir port
 port = $2
 listen_addresses = '127.0.0.1'
 unix_socket_directories = ''
+log_destination = 'stderr'
+logging_collector = off
 fsync = on
 synchronous_commit = on
 wal_level = replica

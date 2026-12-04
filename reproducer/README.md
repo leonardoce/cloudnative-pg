@@ -81,7 +81,10 @@ fork point.
 
 Requirements: `bash`, `python3`, and PostgreSQL client and server binaries,
 version 12 or later (`primary_conninfo` is set through `postgresql.auto.conf`).
-The scripts use TCP ports 54401 to 54404 on `127.0.0.1`.
+The scripts use TCP ports 54401 to 54404 on `127.0.0.1`. They force
+`log_destination = 'stderr'` so that the logs end up in `S2.log` even on
+platforms that default to syslog (FreeBSD), because the result is decided from
+that file.
 
 | Variable | Default | Meaning |
 |---|---|---|
